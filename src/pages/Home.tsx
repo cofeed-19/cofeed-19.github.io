@@ -1,11 +1,24 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { FavoritesList, FeedSection, NewFeedForm } from "../components";
 import { useFeeds } from "../hooks";
+import { fetchFeed } from "../hooks/useFeedQuery";
 import Styles from "../styles/index.module.css";
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<"feeds" | "favorites">("feeds");
   const { storedFeeds, addFeed, removeFeed, pinFeed } = useFeeds();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    for (const storedFeed of storedFeeds) {
+      queryClient.prefetchQuery({
+        queryKey: ["feed", storedFeed.url],
+        queryFn: () => fetchFeed(queryClient, storedFeed.url, storedFeed),
+        staleTime: 5 * 60 * 1000,
+      });
+    }
+  }, [storedFeeds, queryClient]);
 
   async function onSubmit(newFeed: string) {
     const feedUrls = newFeed.trim().split(",").filter(Boolean);
