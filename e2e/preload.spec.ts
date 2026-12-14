@@ -1,7 +1,6 @@
 import { test, expect } from "./fixtures";
 import { setupMockFeed, MOCK_FEED_URL } from "./helpers/mockFeeds";
 
-// The observer below relies on FeedSection being the only h3 in the app.
 test.describe("Preload before mount", () => {
   test("feeds render immediately on reload without waiting for network", async ({ page }) => {
     // First visit: add feed. The article becomes visible only after the
@@ -11,15 +10,22 @@ test.describe("Preload before mount", () => {
     await page.click('button:has-text("Add feeds")');
     await expect(page.locator('a:has-text("Test Article 1")')).toBeVisible();
 
-    // Second visit: block network entirely, and record every DOM frame in
-    // which the app is mounted but the stored feed is missing.
+    // Stall the RSS request and check for missing stored content at each DOM update.
     await page.route(MOCK_FEED_URL, () => { /* never fulfills */ });
     await page.addInitScript(() => {
       const w = window as unknown as { mountedWithoutFeeds: boolean };
       w.mountedWithoutFeeds = false;
       new MutationObserver(() => {
         const root = document.getElementById("root");
-        if (root?.childElementCount && !root.querySelector("h3")) {
+        if (!root?.childElementCount) return;
+
+        const hasFeed = Array.from(root.querySelectorAll("h3")).some((heading) =>
+          heading.textContent?.includes("Test Feed")
+        );
+        const hasArticle = Array.from(root.querySelectorAll("a")).some((link) =>
+          link.textContent?.includes("Test Article 1")
+        );
+        if (!hasFeed || !hasArticle) {
           w.mountedWithoutFeeds = true;
         }
       }).observe(document, { childList: true, subtree: true });
