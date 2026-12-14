@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Feed } from "../../models";
 import { SyncSession, SyncStatus } from "../../services/syncService";
 import Styles from "./SyncForm.module.css";
 
@@ -14,8 +15,27 @@ export function SyncForm() {
     (nextStatus: SyncStatus) => {
       setStatus(nextStatus);
       if (nextStatus.phase === "synced") {
-        queryClient.invalidateQueries({ queryKey: ["feeds"] });
-        queryClient.invalidateQueries({ queryKey: ["favorites"] });
+        void (async () => {
+          await queryClient.cancelQueries({ queryKey: ["feed"] });
+          for (const mergedFeed of nextStatus.summary.mergedFeeds) {
+            queryClient.setQueryData<Feed>(
+              ["feed", mergedFeed.url],
+              (cached) =>
+                cached
+                  ? {
+                      ...cached,
+                      visited: { ...cached.visited, ...mergedFeed.visited },
+                      priority: mergedFeed.priority,
+                    }
+                  : cached
+            );
+          }
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ["feeds"] }),
+            queryClient.invalidateQueries({ queryKey: ["favorites"] }),
+            queryClient.invalidateQueries({ queryKey: ["feed"] }),
+          ]);
+        })();
       }
     },
     [queryClient]
@@ -24,13 +44,6 @@ export function SyncForm() {
   useEffect(() => {
     return () => sessionRef.current?.close();
   }, []);
-
-  useEffect(() => {
-    if (status.phase === "synced") {
-      sessionRef.current?.close();
-      sessionRef.current = null;
-    }
-  }, [status.phase]);
 
   function startHost() {
     sessionRef.current?.close();
@@ -49,6 +62,18 @@ export function SyncForm() {
     sessionRef.current = session;
     setMode("join");
     session.join(code);
+  }
+
+  function confirmSync() {
+    sessionRef.current?.confirm();
+  }
+
+  function cancelSync() {
+    sessionRef.current?.cancel();
+    sessionRef.current = null;
+    setStatus({ phase: "idle" });
+    setMode("idle");
+    setJoinCode("");
   }
 
   function reset() {
@@ -100,19 +125,46 @@ export function SyncForm() {
             aria-label="Generated sync code"
           />
           <p>Waiting for the other device to connect...</p>
-          <button onClick={reset}>Cancel</button>
+          <button onClick={cancelSync}>Cancel</button>
         </div>
       )}
 
       {mode === "join" && status.phase === "connecting" && (
         <div className={Styles.status}>
           <p>Connecting to the other device...</p>
-          <button onClick={reset}>Cancel</button>
+          <button onClick={cancelSync}>Cancel</button>
         </div>
       )}
 
-      {status.phase === "connected" && (
-        <p className={Styles.status}>Connected. Exchanging feeds...</p>
+      {status.phase === "verifying" && (
+        <div className={Styles.status}>
+          <p>Compare this verification code on both devices before syncing:</p>
+          <p className={Styles.code} data-testid="verification-code">
+            {status.verificationCode}
+          </p>
+          {status.confirmedByLocal ? (
+            <p>Waiting for the other device to confirm...</p>
+          ) : (
+            <p>
+              {status.confirmedByPeer
+                ? "The other device confirmed. Confirm here to start syncing."
+                : "No data is sent until both devices confirm."}
+            </p>
+          )}
+          <div className={Styles.actions}>
+            {!status.confirmedByLocal && (
+              <button onClick={confirmSync}>Confirm &amp; Sync</button>
+            )}
+            <button onClick={cancelSync}>Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {status.phase === "syncing" && (
+        <div className={Styles.status}>
+          <p>Connected. Exchanging feeds...</p>
+          <button onClick={cancelSync}>Cancel</button>
+        </div>
       )}
 
       {status.phase === "synced" && (
