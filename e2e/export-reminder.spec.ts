@@ -30,6 +30,8 @@ test.describe("Export Reminder Dialog", () => {
   test("does not show dialog when last export is recent", async ({ page }) => {
     await setExportDate(page, Date.now());
 
+    // Wait for the app to mount, so the assertion cannot pass before React runs.
+    await expect(page.locator('input[placeholder*="https://"]')).toBeVisible();
     await expect(page.locator("dialog")).not.toBeVisible();
   });
 
