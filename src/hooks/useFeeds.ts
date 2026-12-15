@@ -15,6 +15,7 @@ export function useFeeds() {
   const { data: storedFeeds = [] } = useQuery({
     queryKey: ["feeds"],
     queryFn: getSiteFeeds,
+    staleTime: 5000,
   });
 
   const highestPriority = Math.max(0, ...storedFeeds.map((f) => f.priority ?? 0));

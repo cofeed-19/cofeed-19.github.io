@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { Header, Footer } from './components'
 import HomePage from './pages/Home'
 import FeedsPage from './pages/Feeds'
 import { ExportReminderDialog } from './components/ExportReminderDialog/ExportReminderDialog'
 import { shouldShowExportReminder } from './services/exportReminderService'
+import { queryClient } from './queryClient'
 
 type Page = 'home' | 'feeds'
-
-const queryClient = new QueryClient()
 
 export default function App() {
   const [page, setPage] = useState<Page>('home')
