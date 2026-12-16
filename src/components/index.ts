@@ -8,5 +8,6 @@ export * from "./Footer/Footer";
 export * from "./Header/Header";
 export * from "./NewFeedForm/NewFeedForm";
 export * from "./NewItemsList/NewItemsList";
+export * from "./SyncForm/SyncForm";
 export * from "./VisitedItemsList/VisitedItemsList";
 export * from "./FeedSection/FeedSection";

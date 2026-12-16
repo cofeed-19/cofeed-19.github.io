@@ -1,5 +1,6 @@
 import { ChangeEvent, useEffect, useState } from "react";
 import { ExportImportForm } from "../ExportImportForm/ExportImportForm";
+import { SyncForm } from "../SyncForm/SyncForm";
 import { setDarkMode, setLightMode } from "../../utils";
 import { ExternalLink } from "../ExternalLink/ExternalLink";
 import Styles from "./Header.module.css";
@@ -104,12 +105,13 @@ export function Header({ onNavigate }: HeaderProps) {
           <div>
             <ul>
               <li>CORS issue</li>
-              <li>No sync with other devices</li>
+              <li>No sync with other devices unless both are online</li>
               <li>Minimalist</li>
             </ul>
           </div>
         </details>
         <ExportImportForm />
+        <SyncForm />
       </details>
       <hr />
     </header>
