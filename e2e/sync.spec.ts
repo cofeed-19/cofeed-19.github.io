@@ -487,6 +487,51 @@ test.describe("Device sync", () => {
     }
   });
 
+  test("times out when the peer does not confirm after verification", async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    const contextA = await browser.newContext();
+    const contextB = await browser.newContext();
+    const broker = new FakePeerBroker();
+
+    try {
+      const pageA = await openCleanPage(contextA);
+      const pageB = await openCleanPage(contextB);
+      await broker.attach(pageA, "host");
+      await broker.attach(pageB, "join");
+      await openSyncPanel(pageA);
+      await openSyncPanel(pageB);
+
+      await pageA.getByRole("button", { name: "Create sync code" }).click();
+      const code = pageA.getByLabel("Generated sync code");
+      await expect(code).not.toHaveValue("");
+      await pageB.getByLabel("Sync code").fill(await code.inputValue());
+      await pageB.getByRole("button", { name: "Connect", exact: true }).click();
+      await expect(pageA.getByTestId("verification-code")).toBeVisible();
+      await expect(pageB.getByTestId("verification-code")).toBeVisible();
+      await pageA.getByRole("button", { name: "Confirm & Sync" }).click();
+      await expect(
+        pageA.getByText("Waiting for the other device to confirm...")
+      ).toBeVisible();
+      await expect
+        .poll(
+          async () =>
+            (await pageA
+              .getByText("Timed out waiting for both devices to confirm")
+              .count()) +
+            (await pageB
+              .getByText("Timed out waiting for both devices to confirm")
+              .count()),
+          { timeout: 35_000 }
+        )
+        .toBeGreaterThan(0);
+    } finally {
+      await contextA.close();
+      await contextB.close();
+    }
+  });
+
   test("allows cancelling when connected to a silent peer", async ({
     browser,
   }) => {

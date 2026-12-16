@@ -690,6 +690,7 @@ export class SyncSession {
 
     this.connection = connection;
     this.remotePeerId = connection.peer;
+    this.armTimeout("Timed out connecting to the other device");
 
     const onOpen = () => {
       if (this.closed || gen !== this.generation) return;
@@ -767,7 +768,7 @@ export class SyncSession {
         );
         if (this.closed || gen !== this.generation) return;
         this.verificationCode = code;
-        this.clearTimeoutOnly();
+        this.armTimeout("Timed out waiting for both devices to confirm");
         this.emit({
           phase: "verifying",
           verificationCode: code,
